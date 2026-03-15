@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>天狼星的心脏 - 太阳系时空星盘 (沉浸版)</title>
+    <style>
+        :root { 
+            --accent-color: #ffffff; 
+            --crt-glow: rgba(255, 255, 255, 0.9);
+            --neon-glow: 0 0 15px #fff, 0 0 30px #fff, 0 0 45px #fff;
+        }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background-color: #000; font-family: "Microsoft YaHei", sans-serif; color: #fff; }
+
+        /* 背景闪烁星星层 */
+        .stars {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            pointer-events: none;
+        }
+        .star {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background-color: #fff;
+            border-radius: 50%;
+            opacity: 0;
+            animation: twinkle 4s infinite ease-in-out;
+        }
+        @keyframes twinkle {
+            0% { opacity: 0; transform: scale(1); }
+            50% { opacity: 0.8; transform: scale(1.2); }
+            100% { opacity: 0; transform: scale(1); }
+        }
+
+        /* 漂浮尘埃粒子 */
+        .dust {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 4;
+            pointer-events: none;
+        }
+        .dust-particle {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            background-color: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            animation: drift 20s linear infinite;
+        }
+        @keyframes drift {
+            0% { transform: translate(0, 0) scale(1); opacity: 0; }
+            10% { opacity: 0.5; }
+            90% { opacity: 0.3; }
+            100% { transform: translate(30px, -30px) scale(0.5); opacity: 0; }
+        }
+
+        /* 开场浮现文字 */
+        .greeting {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 2000;
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 48px;
+            font-weight: 200;
+            letter-spacing: 8px;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 1.5s ease, transform 1.5s ease;
+        }
+        .greeting.show {
+            opacity: 1;
+            transform: translate(-50%, -60%);
+        }
+        .greeting.fade-out {
+            opacity: 0;
+            transform: translate(-50%, -40%);
+        }
+
+        /* --- 1. CRT 炸屏开机动画层 --- */
+        #intro-screen { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1000; 
+            background: #000; display: flex; justify-content: center; align-items: center; overflow: hidden; 
+        }
+        
+        /* 彗星粒子拖尾 SVG */
+        #comet-canvas {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            opacity: 1;
+            animation: cometFadeOut 0.8s 4.2s forwards;
+        }
+
+        @keyframes cometFadeOut { to { opacity: 0; } }
+
+        /* CRT 炸屏效果线 */
+        #crt-lines {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 0; height: 2px;
+            background: #fff;
+            box-shadow: 0 0 50px #fff, 0 0 100px #fff;
+            opacity: 0;
+            z-index: 1001;
+        }
+
+        .crt-on-anim { 
+            animation: crtOpen 1.2s 3.5s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+        }
+
+        @keyframes crtOpen {
+            0% { width: 0; height: 2px; opacity: 1; transform: translate(-50%, -50%) scaleX(1) scaleY(1); }
+            20% { width: 100vw; height: 2px; opacity: 1; transform: translate(-50%, -50%) scaleX(1) scaleY(1); }
+            40% { width: 100vw; height: 100vh; opacity: 1; transform: translate(-50%, -50%) scaleX(1) scaleY(1); }
+            60% { width: 100vw; height: 100vh; opacity: 1; transform: translate(-50%, -50%) scaleX(1.2) scaleY(1.2) skewX(8deg); background: #fff; box-shadow: 0 0 200px #fff; }
+            80% { width: 100vw; height: 100vh; opacity: 0.9; transform: translate(-50%, -50%) scaleX(1) scaleY(1); background: #fff; }
+            100% { width: 100vw; height: 100vh; opacity: 0; transform: translate(-50%, -50%) scaleX(1) scaleY(1); }
+        }
+
+        /* --- 2. 主页面布局 --- */
+        #main-content { opacity: 0; width: 100%; height: 100%; position: relative; visibility: hidden; }
+        #main-content.active { opacity: 1; visibility: visible; transition: opacity 1.5s ease-in; }
+
+        /* 背景经纬线 */
+        .decor-lines { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            background: radial-gradient(circle at 50% 100%, #1a1a24 0%, #000 80%);
+            opacity: 0.5; pointer-events: none; 
+        }
+        .decor-lines::after {
+            content: ''; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+            width: 180vh; height: 180vh; border-radius: 50%;
+            background: repeating-radial-gradient(circle, rgba(255,255,255,0.02) 0, rgba(255,255,255,0.02) 2px, transparent 2px, transparent 20px);
+        }
+
+        /* 轮盘容器 */
+        #wheel-container { 
+            position: absolute; 
+            bottom: -60vh;
+            left: 50%; 
+            width: 120vh; 
+            height: 120vh; 
+            transform: translateX(-50%); 
+            z-index: 10; 
+            cursor: grab;
+        }
+        #wheel { 
+            width: 100%; 
+            height: 100%; 
+            position: relative; 
+            transition: transform 0.8s cubic-bezier(0.2, 0.9, 0.3, 1); 
+        }
+
+        /* 更白更亮的轮盘背景 SVG */
+        .wheel-bg {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* 天文单位图标 */
+        .planet { 
+            position: absolute; top: 50%; left: 50%; 
+            width: 100px; height: 100px; 
+            margin: -50px 0 0 -50px; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; 
+            z-index: 10;
+            pointer-events: auto;
+        }
+        .planet-icon { 
+            width: 100%; height: 100%; 
+            background-size: contain; background-repeat: no-repeat; background-position: center;
+            filter: grayscale(100%) brightness(150%); transition: 0.4s;
+        }
+        .planet.active .planet-icon { 
+            filter: grayscale(0%) drop-shadow(var(--neon-glow)); 
+            transform: scale(1.4); 
+        }
+        .planet-label { 
+            white-space: nowrap; font-size: 16px; margin-top: 10px; opacity: 0.8; letter-spacing: 2px; 
+            text-shadow: 0 0 5px rgba(255,255,255,0.3);
+            display: flex; gap: 4px;
+        }
+        .roman {
+            font-weight: bold;
+            text-shadow: 0 0 10px currentColor;
+            animation: romanGlow 2s infinite alternate;
+        }
+        @keyframes romanGlow {
+            0% { filter: brightness(0.8); }
+            100% { filter: brightness(1.4); }
+        }
+
+        /* --- 华美黑白细指针（更繁杂设计）--- */
+        .clock-hands {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        /* 时针：三线交织 + 刻度 + 十字星 */
+        .hour-hand {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform-origin: bottom center;
+            transform: translateX(-50%) rotate(0deg);
+            width: 8px;
+            height: 200px;
+        }
+        .hour-hand .main-line {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 1px;
+            height: 100%;
+            background: rgba(255,255,255,0.8);
+            box-shadow: 0 0 10px #fff;
+        }
+        .hour-hand .left-line {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-150%);
+            width: 1px;
+            height: 70%;
+            background: rgba(255,255,255,0.5);
+        }
+        .hour-hand .right-line {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(50%);
+            width: 1px;
+            height: 70%;
+            background: rgba(255,255,255,0.5);
+        }
+        .hour-hand .stripe1, .hour-hand .stripe2, .hour-hand .stripe3 {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 12px;
+            height: 1px;
+            background: rgba(255,255,255,0.4);
+        }
+        .stripe1 { bottom: 40%; }
+        .stripe2 { bottom: 55%; }
+        .stripe3 { bottom: 70%; }
+        .hour-hand .star {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 16px;
+            height: 16px;
+            background: radial-gradient(circle, #fff 1px, transparent 1px);
+            background-size: 4px 4px;
+            border: 1px solid rgba(255,255,255,0.8);
+            border-radius: 50%;
+        }
+        .hour-hand .star::before, .hour-hand .star::after {
+            content: '';
+            position: absolute;
+            background: rgba(255,255,255,0.6);
+        }
+        .hour-hand .star::before {
+            width: 1px;
+            height: 20px;
+            left: 7px;
+            top: -2px;
+            transform: rotate(45deg);
+        }
+        .hour-hand .star::after {
+            width: 20px;
+            height: 1px;
+            left: -2px;
+            top: 7px;
+            transform: rotate(45deg);
+        }
+
+        /* 分针：镂空网格 + 小点序列 */
+        .minute-hand {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform-origin: bottom center;
+            transform: translateX(-50%) rotate(0deg);
+            width: 6px;
+            height: 260px;
+        }
+        .minute-hand .grid1, .minute-hand .grid2 {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(0deg, transparent, transparent 8px, rgba(255,255,255,0.3) 8px, rgba(255,255,255,0.3) 9px);
+        }
+        .minute-hand .grid2 {
+            transform: rotate(90deg);
+            background: repeating-linear-gradient(0deg, transparent, transparent 8px, rgba(255,255,255,0.3) 8px, rgba(255,255,255,0.3) 9px);
+        }
+        .minute-hand .dot1, .minute-hand .dot2, .minute-hand .dot3, .minute-hand .dot4 {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 3px;
+            height: 3px;
+            background: #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 6px #fff;
+        }
+        .dot1 { top: 20%; }
+        .dot2 { top: 40%; }
+        .dot3 { top: 60%; }
+        .dot4 { top: 80%; }
+        .minute-hand .vortex {
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 24px;
+            height: 24px;
+            background: radial-gradient(circle, rgba(255,255,255,0.4) 0%, transparent 70%);
+            border-radius: 50%;
+            filter: blur(4px);
+        }
+        .minute-hand .vortex::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            top: -2px;
+            left: -2px;
+        }
+
+        /* 科普气泡 */
+        #info-panel { 
+            position: absolute; top: 10%; left: 75%; width: 350px; padding: 30px; 
+            background: rgba(10, 10, 15, 0.7); border: 1px solid rgba(255,255,255,0.1); 
+            backdrop-filter: blur(20px); border-radius: 4px; z-index: 100;
+            opacity: 0; transform: translateX(30px) scale(0.9); transition: 0.4s;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.6);
+        }
+        #info-panel.visible { 
+            opacity: 1; 
+            transform: translateX(0) scale(1);
+            transition: opacity 0.4s, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        #info-title { font-size: 36px; margin: 0; font-weight: 200; border-left: 5px solid rgba(255,255,255,0.3); padding-left: 20px; letter-spacing: 5px;}
+        #info-desc { font-size: 14px; line-height: 2.2; color: #ccc; margin-top: 20px; text-align: justify; font-style: italic; }
+
+    </style>
+</head>
+<body>
+
+    <!-- 开场浮现文字 -->
+    <div class="greeting" id="greeting">致如此光明的你</div>
+
+    <!-- 背景闪烁星星 -->
+    <div class="stars" id="stars"></div>
+
+    <!-- 漂浮尘埃粒子 -->
+    <div class="dust" id="dust"></div>
+
+    <!-- 背景音乐 -->
+    <audio id="bgMusic" loop preload="auto">
+        <source src="bgm.mp3" type="audio/mpeg">
+    </audio>
+
+    <div id="intro-screen">
+        <div id="crt-lines"></div>
+        <svg id="comet-canvas" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice"></svg>
+    </div>
+
+    <div id="main-content">
+        <div class="decor-lines"></div>
+        <div id="info-panel">
+            <h2 id="info-title">TITLE</h2>
+            <div id="info-desc">DESCRIPTION</div>
+        </div>
+        <div id="wheel-container">
+            <div id="wheel">
+                <!-- 更白更亮的轮盘背景 SVG -->
+                <svg class="wheel-bg" viewBox="0 0 100 100" preserveAspectRatio="none">
+                    <!-- 所有线条使用高不透明度，保持细度 -->
+                    <circle cx="50" cy="50" r="48" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="0.15" stroke-dasharray="1 4"/>
+                    <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="0.2"/>
+                    
+                    <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="0.25" stroke-dasharray="2 5"/>
+                    <circle cx="50" cy="50" r="30" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="0.3"/>
+                    <circle cx="50" cy="50" r="20" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="0.35" stroke-dasharray="3 7"/>
+                    <circle cx="50" cy="50" r="10" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="0.4"/>
+                    
+                    <!-- 放射线 -->
+                    <g stroke="rgba(255,255,255,0.6)" stroke-width="0.12">
+                        <line x1="50" y1="2" x2="50" y2="98"/>
+                        <line x1="2" y1="50" x2="98" y2="50"/>
+                        <line x1="9.5" y1="9.5" x2="90.5" y2="90.5"/>
+                        <line x1="90.5" y1="9.5" x2="9.5" y2="90.5"/>
+                        <line x1="14" y1="20" x2="86" y2="80"/>
+                        <line x1="20" y1="14" x2="80" y2="86"/>
+                        <line x1="30" y1="5" x2="70" y2="95"/>
+                        <line x1="5" y1="30" x2="95" y2="70"/>
+                        <line x1="70" y1="5" x2="30" y2="95"/>
+                        <line x1="95" y1="30" x2="5" y2="70"/>
+                        <line x1="86" y1="14" x2="14" y2="86"/>
+                        <line x1="80" y1="20" x2="20" y2="80"/>
+                    </g>
+                    
+                    <!-- 刻度点 -->
+                    <g fill="rgba(255,255,255,0.8)">
+                        <circle cx="50" cy="2" r="0.4"/>
+                        <circle cx="50" cy="98" r="0.4"/>
+                        <circle cx="2" cy="50" r="0.4"/>
+                        <circle cx="98" cy="50" r="0.4"/>
+                        <circle cx="9.5" cy="9.5" r="0.4"/>
+                        <circle cx="90.5" cy="90.5" r="0.4"/>
+                        <circle cx="90.5" cy="9.5" r="0.4"/>
+                        <circle cx="9.5" cy="90.5" r="0.4"/>
+                    </g>
+                    
+                    <!-- 装饰花纹 -->
+                    <path d="M 30 30 Q 40 20, 50 30 T 70 30" stroke="rgba(255,255,255,0.5)" fill="none" stroke-width="0.2"/>
+                    <path d="M 30 70 Q 40 80, 50 70 T 70 70" stroke="rgba(255,255,255,0.5)" fill="none" stroke-width="0.2"/>
+                </svg>
+                
+                <!-- 行星图标将通过JS动态插入 -->
+            </div>
+            <!-- 华美黑白细指针 -->
+            <div class="clock-hands">
+                <div class="hour-hand">
+                    <div class="main-line"></div>
+                    <div class="left-line"></div>
+                    <div class="right-line"></div>
+                    <div class="stripe1"></div>
+                    <div class="stripe2"></div>
+                    <div class="stripe3"></div>
+                    <div class="star"></div>
+                </div>
+                <div class="minute-hand">
+                    <div class="grid1"></div>
+                    <div class="grid2"></div>
+                    <div class="dot1"></div>
+                    <div class="dot2"></div>
+                    <div class="dot3"></div>
+                    <div class="dot4"></div>
+                    <div class="vortex"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // --- 生成彩色闪烁星星 (更小) ---
+    function createStars() {
+        const starsContainer = document.getElementById('stars');
+        const colors = ['#ff9999', '#99ff99', '#9999ff', '#ffff99', '#ff99ff', '#99ffff', '#ffcc99'];
+        for (let i = 0; i < 100; i++) {
+            const star = document.createElement('div');
+            star.className = 'star';
+            const size = Math.random() * 1.5 + 0.5; // 0.5-2px
+            star.style.width = size + 'px';
+            star.style.height = size + 'px';
+            star.style.left = Math.random() * 100 + '%';
+            star.style.top = Math.random() * 100 + '%';
+            star.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            star.style.animationDelay = Math.random() * 5 + 's';
+            star.style.animationDuration = (Math.random() * 4 + 3) + 's';
+            starsContainer.appendChild(star);
+        }
+    }
+    createStars();
+
+    // --- 生成漂浮尘埃粒子 ---
+    function createDust() {
+        const dustContainer = document.getElementById('dust');
+        for (let i = 0; i < 60; i++) {
+            const particle = document.createElement('div');
+            particle.className = 'dust-particle';
+            particle.style.left = Math.random() * 100 + '%';
+            particle.style.top = Math.random() * 100 + '%';
+            particle.style.animationDelay = Math.random() * 10 + 's';
+            particle.style.animationDuration = (Math.random() * 30 + 20) + 's';
+            dustContainer.appendChild(particle);
+        }
+    }
+    createDust();
+
+    // --- 天文单位配置 (唯美文字 + 花哨罗马数字) ---
+    const romanColors = [
+        '#ffd700', '#ffb14e', '#ff7f50', '#ff6eb4', '#bf77f6', '#7a9eff', 
+        '#5f9ea0', '#98fb98', '#f0e68c', '#ffa07a', '#ee82ee', '#cd853f'
+    ];
+    const planetsData = [
+        { name: 'SUN', roman: 'Ⅰ', color: '#FFD700', icon: 'sun.png', desc: '太阳：你以光年为触须，温柔抚摸每一颗漂泊的星骸，在核聚变的吟唱中，点燃了四十六亿年的黎明。' },
+        { name: 'MERCURY', roman: 'Ⅱ', color: '#A9A9A9', icon: 'mercury.png', desc: '水星：你是晨光中最早消逝的信使，在烈焰与寒冰的夹缝里，刻下时间的皱纹。' },
+        { name: 'VENUS', roman: 'Ⅲ', color: '#EEDC82', icon: 'venus.png', desc: '金星：浓硫酸织就的面纱下，藏着一片失落的海洋，那里的波浪曾在梦中轻轻拍打。' },
+        { name: 'EARTH', roman: 'Ⅳ', color: '#1E90FF', icon: 'earth.png', desc: '地球：这颗蔚蓝色的泪滴，漂浮在无边的黑暗里，承载着所有关于家的定义与叹息。' },
+        { name: 'MOON', roman: 'Ⅴ', color: '#F5F5F5', icon: 'moon.png', desc: '月球：你是地球潮汐锁定的苍白镜面，每一道环形山都是远古撞击留下的诗篇。' },
+        { name: 'MARS', roman: 'Ⅵ', color: '#FF4500', icon: 'mars.png', desc: '火星：锈红色的沙漠下，液态水的耳语未曾停歇，那是人类对第二个摇篮的永恒幻想。' },
+        { name: 'JUPITER', roman: 'Ⅶ', color: '#D2B48C', icon: 'jupiter.png', desc: '木星：你是不曾闭合的巨眼，大红斑里旋转着混沌初开的狂怒与悲悯。' },
+        { name: 'SATURN', roman: 'Ⅷ', color: '#F4A460', icon: 'saturn.png', desc: '土星：冰晶编织的光环是你优雅的舞裙，每一粒碎冰都折射着远古太阳的余光。' },
+        { name: 'URANUS', roman: 'Ⅸ', color: '#AFEEEE', icon: 'uranus.png', desc: '天王星：你侧卧于轨道，像一场冰封的梦，天蓝色的谎言下藏着宇宙最冷的温柔。' },
+        { name: 'NEPTUNE', roman: 'Ⅹ', color: '#4169E1', icon: 'neptune.png', desc: '海王星：太阳系边缘的风暴之神，你深蓝的躯体里回荡着宇宙最狂野的歌声。' },
+        { name: 'PLUTO', roman: 'Ⅺ', color: '#DCDCDC', icon: 'pluto.png', desc: '冥王星：被放逐的第九行星，你冰封的心脏仍在柯伊伯带孤独地跳动。' },
+        { name: 'HALLEY', roman: 'Ⅻ', color: '#FFFFFF', icon: 'halley.png', desc: '哈雷彗星：以七十六年为一个轮回的信使，你每次路过都在彗尾中写下“我爱你”的摩斯密码。' }
+    ];
+
+    // --- 1. SVG 彗星拖尾 ---
+    const svgNS = "http://www.w3.org/2000/svg";
+    const canvas = document.getElementById('comet-canvas');
+
+    function createComet() {
+        canvas.innerHTML = '';
+
+        const headGroup = document.createElementNS(svgNS, "g");
+        headGroup.setAttribute("id", "comet-head");
+        headGroup.setAttribute("transform", "translate(0,0)");
+
+        const core = document.createElementNS(svgNS, "circle");
+        core.setAttribute("cx", "500");
+        core.setAttribute("cy", "-80");
+        core.setAttribute("r", "12");
+        core.setAttribute("fill", "#ffffff");
+        core.setAttribute("stroke", "none");
+        headGroup.appendChild(core);
+
+        const ring = document.createElementNS(svgNS, "circle");
+        ring.setAttribute("cx", "500");
+        ring.setAttribute("cy", "-80");
+        ring.setAttribute("r", "18");
+        ring.setAttribute("fill", "none");
+        ring.setAttribute("stroke", "#cccccc");
+        ring.setAttribute("stroke-width", "1");
+        headGroup.appendChild(ring);
+
+        const smallDot = document.createElementNS(svgNS, "circle");
+        smallDot.setAttribute("cx", "513");
+        smallDot.setAttribute("cy", "-67");
+        smallDot.setAttribute("r", "4");
+        smallDot.setAttribute("fill", "#ffffff");
+        smallDot.setAttribute("stroke", "none");
+        headGroup.appendChild(smallDot);
+
+        canvas.appendChild(headGroup);
+
+        const animGroup = document.createElementNS(svgNS, "animateTransform");
+        animGroup.setAttribute("attributeName", "transform");
+        animGroup.setAttribute("type", "translate");
+        animGroup.setAttribute("from", "0,0");
+        animGroup.setAttribute("to", "0,600");
+        animGroup.setAttribute("dur", "3.0s");
+        animGroup.setAttribute("begin", "0s");
+        animGroup.setAttribute("fill", "freeze");
+        animGroup.setAttribute("calcMode", "spline");
+        animGroup.setAttribute("keySplines", "0.7 0 0.3 1");
+        headGroup.appendChild(animGroup);
+
+        const morseIloveU = ".. / .-.. --- ...- . / ..-";
+        let yOffset = -130;
+
+        morseIloveU.split('').forEach((char, i) => {
+            if (char === ' ') { yOffset -= 30; return; }
+            const isDot = char === '.';
+            const particle = document.createElementNS(svgNS, isDot ? "circle" : "rect");
+            
+            if (isDot) {
+                particle.setAttribute("cx", "500");
+                particle.setAttribute("r", "2.5");
+            } else {
+                particle.setAttribute("x", "498.5");
+                particle.setAttribute("width", "3");
+                particle.setAttribute("height", "16");
+                particle.setAttribute("rx", "1");
+            }
+            
+            particle.setAttribute("fill", "#cccccc");
+            particle.setAttribute("stroke", "none");
+            particle.setAttribute("opacity", "0.7");
+
+            const animY = document.createElementNS(svgNS, "animate");
+            animY.setAttribute("attributeName", isDot ? "cy" : "y");
+            animY.setAttribute("from", isDot ? yOffset : yOffset - 8);
+            animY.setAttribute("to", isDot ? yOffset + 700 : yOffset + 700);
+            animY.setAttribute("dur", "3.0s");
+            animY.setAttribute("begin", `${i * 0.06}s`);
+            animY.setAttribute("fill", "freeze");
+            animY.setAttribute("calcMode", "spline");
+            animY.setAttribute("keySplines", "0.7 0 0.3 1");
+            particle.appendChild(animY);
+
+            if (isDot) {
+                const animX = document.createElementNS(svgNS, "animate");
+                animX.setAttribute("attributeName", "cx");
+                animX.setAttribute("from", "500");
+                animX.setAttribute("to", "500" + (Math.random() * 20 - 10));
+                animX.setAttribute("dur", "3.0s");
+                animX.setAttribute("begin", `${i * 0.06}s`);
+                animX.setAttribute("fill", "freeze");
+                particle.appendChild(animX);
+            }
+
+            const fade = document.createElementNS(svgNS, "animate");
+            fade.setAttribute("attributeName", "opacity");
+            fade.setAttribute("from", "0.7");
+            fade.setAttribute("to", "0");
+            fade.setAttribute("dur", "2.8s");
+            fade.setAttribute("begin", `${i * 0.06 + 0.2}s`);
+            fade.setAttribute("fill", "freeze");
+            particle.appendChild(fade);
+
+            canvas.appendChild(particle);
+            yOffset -= (isDot ? 16 : 30);
+        });
+
+        for (let j = 0; j < 40; j++) {
+            const spark = document.createElementNS(svgNS, "circle");
+            spark.setAttribute("cx", 500 + (Math.random() * 50 - 25));
+            spark.setAttribute("cy", -100 - j * 8);
+            spark.setAttribute("r", 1 + Math.random() * 1.5);
+            spark.setAttribute("fill", "#aaa");
+            spark.setAttribute("opacity", "0.4");
+            
+            const anim = document.createElementNS(svgNS, "animate");
+            anim.setAttribute("attributeName", "cy");
+            anim.setAttribute("from", -100 - j * 8);
+            anim.setAttribute("to", 500 + j * 10);
+            anim.setAttribute("dur", `${2.8 + Math.random() * 0.4}s`);
+            anim.setAttribute("begin", `${j * 0.03}s`);
+            anim.setAttribute("fill", "freeze");
+            spark.appendChild(anim);
+            
+            canvas.appendChild(spark);
+        }
+    }
+
+    // --- 2. 轮盘交互 ---
+    const wheel = document.getElementById('wheel');
+    const radius = 70;
+
+    // 初始化轮盘图标
+    planetsData.forEach((p, i) => {
+        const angle = (i * 30 - 90) * (Math.PI / 180);
+        const x = 50 + radius * Math.cos(angle);
+        const y = 50 + radius * Math.sin(angle);
+        
+        const el = document.createElement('div');
+        el.className = 'planet';
+        el.style.left = `${x}%`; el.style.top = `${y}%`;
+        el.innerHTML = `
+            <div class="planet-icon" style="background-image: url('${p.icon}'); color: ${p.color}"></div>
+            <div class="planet-label">
+                <span>${p.name}</span>
+                <span class="roman" style="color: ${romanColors[i]}; text-shadow: 0 0 15px ${romanColors[i]};">${p.roman}</span>
+            </div>
+        `;
+        wheel.appendChild(el);
+    });
+
+    let curRot = 0, isDown = false, startA = 0, startR = 0;
+    const container = document.getElementById('wheel-container');
+    const planetEls = document.querySelectorAll('.planet');
+
+    function getA(e) {
+        const r = container.getBoundingClientRect();
+        const cx = r.left + r.width/2, cy = r.top + r.height/2;
+        const x = e.clientX || e.touches[0].clientX, y = e.clientY || e.touches[0].clientY;
+        return Math.atan2(y - cy, x - cx) * 180 / Math.PI;
+    }
+
+    container.onmousedown = (e) => { 
+        isDown = true; startA = getA(e); startR = curRot; 
+        wheel.style.transition = 'none';
+    };
+    
+    window.onmousemove = (e) => {
+        if(!isDown) return;
+        let delta = getA(e) - startA;
+        curRot = startR + delta;
+        wheel.style.transform = `rotate(${curRot}deg)`;
+        planetEls.forEach(el => el.style.transform = `rotate(${-curRot}deg)`);
+    };
+
+    window.onmouseup = () => {
+        if(!isDown) return;
+        isDown = false;
+        wheel.style.transition = 'transform 0.8s cubic-bezier(0.2, 0.9, 0.3, 1)';
+        curRot = Math.round(curRot / 30) * 30;
+        wheel.style.transform = `rotate(${curRot}deg)`;
+        
+        let idx = (12 - (Math.round(curRot / 30) % 12)) % 12;
+        planetEls.forEach((el, i) => {
+            el.classList.toggle('active', i === idx);
+            el.style.transform = `rotate(${-curRot}deg)`;
+        });
+
+        const info = document.getElementById('info-panel');
+        info.classList.remove('visible');
+        setTimeout(() => {
+            document.getElementById('info-title').innerText = planetsData[idx].name;
+            document.getElementById('info-desc').innerText = planetsData[idx].desc;
+            info.classList.add('visible');
+        }, 250);
+    };
+
+    // --- 简单音乐播放 (用户首次点击轮盘触发) ---
+    window.onload = () => {
+        createComet();
+
+        const audio = document.getElementById('bgMusic');
+        audio.autoplay = false; // 确保不会自动播放
+
+        const startAudio = () => {
+            audio.play().catch(e => console.log("音乐播放失败", e));
+            container.removeEventListener('mousedown', startAudio);
+            document.removeEventListener('touchstart', startAudio);
+        };
+        container.addEventListener('mousedown', startAudio);
+        document.addEventListener('touchstart', startAudio);
+
+        // 彗星坠落结束时浮现文字
+        setTimeout(() => {
+            const greeting = document.getElementById('greeting');
+            greeting.classList.add('show');
+            setTimeout(() => {
+                greeting.classList.add('fade-out');
+            }, 2000);
+        }, 3000);
+
+        // CRT 炸屏动画
+        setTimeout(() => {
+            document.getElementById('crt-lines').classList.add('crt-on-anim');
+            setTimeout(() => {
+                document.getElementById('intro-screen').style.display = 'none';
+                document.getElementById('main-content').classList.add('active');
+                window.onmouseup();
+            }, 1300);
+        }, 3800);
+    };
+</script>
+</body>
+</html>
